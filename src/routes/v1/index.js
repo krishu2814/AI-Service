@@ -22,4 +22,9 @@ router.get("/agent/sessions", AuthenticUser, aiController.getUserSessions.bind(a
 router.get("/agent/sessions/:sessionId", AuthenticUser, aiController.getSessionDetails.bind(aiController));
 router.delete("/agent/sessions/:sessionId", AuthenticUser, aiController.deleteSession.bind(aiController));
 
+// Phase 5: Policy-Grounded Support & Refund Agent
+router.post("/support/chat", AuthenticUser, aiController.supportChat.bind(aiController));
+router.get("/support/policy/search", OptionalAuth, aiController.searchPolicy.bind(aiController));
+router.get("/support/audit-logs", AuthenticUser, aiController.getSupportAuditLogs.bind(aiController));
+
 module.exports = router;

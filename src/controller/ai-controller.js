@@ -1,6 +1,7 @@
 const LLMService = require("../service/llm-service");
 const ToolService = require("../service/tool-service");
 const ShoppingAgent = require("../agent/shopping-agent");
+const SupportRefundAgent = require("../agent/support-refund-agent");
 const { BadRequestError, ForbiddenError } = require("../utils/errors/app-error");
 
 const READ_ONLY_TOOLS = new Set([
@@ -28,6 +29,7 @@ class AIController {
     this.llmService = new LLMService();
     this.toolService = new ToolService();
     this.shoppingAgent = new ShoppingAgent();
+    this.supportRefundAgent = new SupportRefundAgent();
   }
 
   async ping(req, res) {
@@ -223,6 +225,87 @@ class AIController {
         success: true,
         data: result,
         message: "Chat session deleted successfully",
+        error: {},
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  // ==========================================
+  // SUPPORT & REFUND AGENT (RAG + GUARDRAILS)
+  // ==========================================
+
+  async supportChat(req, res, next) {
+    try {
+      const { message, sessionId, temperature } = req.body;
+      if (!message || typeof message !== "string" || message.trim().length === 0) {
+        return next(new BadRequestError("Request body must include a valid non-empty 'message' string"));
+      }
+
+      const userContext = {
+        token: extractToken(req),
+        userId: extractUserId(req),
+        role: req.user?.role || req.headers["x-user-role"] || "customer",
+        email: req.user?.email || req.headers["x-user-email"],
+      };
+
+      const response = await this.supportRefundAgent.processSupportMessage({
+        message: message.trim(),
+        sessionId,
+        userContext,
+        correlationId: req.correlationId || req.headers["x-correlation-id"],
+        temperature,
+      });
+
+      return res.status(200).json({
+        success: true,
+        data: response,
+        message: "Support agent response generated successfully",
+        error: {},
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async searchPolicy(req, res, next) {
+    try {
+      const query = String(req.query.q || req.query.query || "").trim();
+      const topK = Math.min(6, Math.max(1, parseInt(req.query.topK, 10) || 3));
+      if (!query) {
+        return next(new BadRequestError("Query parameter 'q' is required"));
+      }
+
+      const policies = await this.supportRefundAgent.searchPolicy(query, topK);
+      return res.status(200).json({
+        success: true,
+        data: { count: policies.length, policies },
+        message: "Policy sections retrieved successfully",
+        error: {},
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getSupportAuditLogs(req, res, next) {
+    try {
+      const role = req.user?.role || req.headers["x-user-role"];
+      if (role !== "admin") {
+        return next(new ForbiddenError("Admin role required to inspect agent audit logs"));
+      }
+
+      const logs = await this.supportRefundAgent.getAuditLogs({
+        limit: parseInt(req.query.limit, 10) || 50,
+        refundDecision: req.query.decision || null,
+        orderId: req.query.orderId || null,
+      });
+
+      return res.status(200).json({
+        success: true,
+        data: { count: logs.length, logs },
+        message: "Support agent audit logs retrieved successfully",
         error: {},
       });
     } catch (error) {
