@@ -182,7 +182,7 @@ class AIController {
 
   async getUserSessions(req, res, next) {
     try {
-      const userId = req.user?.id || req.user?._id || req.headers["x-user-id"];
+      const userId = extractUserId(req);
       const limit = parseInt(req.query.limit) || 20;
       const skip = parseInt(req.query.skip) || 0;
 
@@ -204,7 +204,7 @@ class AIController {
 
   async getSessionDetails(req, res, next) {
     try {
-      const userId = req.user?.id || req.user?._id || req.headers["x-user-id"];
+      const userId = extractUserId(req);
       const { sessionId } = req.params;
 
       const session = await this.shoppingAgent.getSessionDetails(sessionId, userId);
@@ -222,7 +222,7 @@ class AIController {
 
   async deleteSession(req, res, next) {
     try {
-      const userId = req.user?.id || req.user?._id || req.headers["x-user-id"];
+      const userId = extractUserId(req);
       const { sessionId } = req.params;
 
       const result = await this.shoppingAgent.deleteSession(sessionId, userId);

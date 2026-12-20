@@ -380,6 +380,15 @@ STRICT OPERATING PROTOCOL:
 
     if (persistSession) {
       try {
+        const existingSession = await this.sessionRepo.findBySessionId(activeSessionId, userId);
+        if (!existingSession && typeof this.sessionRepo.createSession === "function") {
+          await this.sessionRepo.createSession({
+            sessionId: activeSessionId,
+            userId,
+            title: `[Support] ${redactPII(message).slice(0, 36)}`,
+            initialMessages: [],
+          });
+        }
         await this.sessionRepo.appendMessages(activeSessionId, userId, [
           { role: "user", content: redactPII(message), timestamp: new Date() },
           { role: "assistant", content: finalReply, timestamp: new Date() },
