@@ -3,6 +3,7 @@ const ToolService = require("../service/tool-service");
 const ShoppingAgent = require("../agent/shopping-agent");
 const SupportRefundAgent = require("../agent/support-refund-agent");
 const { BadRequestError, ForbiddenError } = require("../utils/errors/app-error");
+const { renderPrometheusMetrics } = require("../utils/metrics");
 
 const READ_ONLY_TOOLS = new Set([
   "searchProducts",
@@ -59,6 +60,11 @@ class AIController {
       message: "AI Service health check passed",
       error: {},
     });
+  }
+
+  async metrics(req, res) {
+    res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    return res.status(200).send(renderPrometheusMetrics());
   }
 
   async directChat(req, res, next) {

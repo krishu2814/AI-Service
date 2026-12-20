@@ -6,6 +6,7 @@ const ChatSessionRepository = require("../repository/chat-session-repository");
 const AgentDecisionLogRepository = require("../repository/agent-decision-log-repository");
 const { SUPPORT_TOOL_DEFINITIONS } = require("../tools/support-tool-definitions");
 const { redactPII, sanitizeTextField } = require("../utils/pii-redactor");
+const { recordSupportDecision } = require("../utils/metrics");
 
 const PROMPT_VERSION = "support-refund-v1";
 
@@ -395,6 +396,12 @@ STRICT OPERATING PROTOCOL:
         console.warn("[SupportRefundAgent] Audit log save skipped:", err.message);
       }
     }
+
+    recordSupportDecision({
+      decision,
+      strippedCount: strippedInvalidCitations.length,
+      latencyMs,
+    });
 
     return {
       reply: finalReply,
