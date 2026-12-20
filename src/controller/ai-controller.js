@@ -1,7 +1,27 @@
 const LLMService = require("../service/llm-service");
 const ToolService = require("../service/tool-service");
 const ShoppingAgent = require("../agent/shopping-agent");
-const { BadRequestError, NotFoundError } = require("../utils/errors/app-error");
+const { BadRequestError, ForbiddenError } = require("../utils/errors/app-error");
+
+const READ_ONLY_TOOLS = new Set([
+  "searchProducts",
+  "getProduct",
+  "getInventory",
+  "getCart",
+  "getUserOrders",
+  "getOrderDetails",
+  "getPaymentDetails",
+]);
+
+const extractToken = (req) => {
+  if (req.token) return req.token;
+  const authHeader = req.headers?.["authorization"];
+  if (!authHeader || typeof authHeader !== "string") return null;
+  return authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
+};
+
+const extractUserId = (req, fallback = undefined) =>
+  req.user?.id || req.user?.userId || req.user?._id || req.headers?.["x-user-id"] || fallback;
 
 class AIController {
   constructor() {
@@ -86,9 +106,13 @@ class AIController {
         return next(new BadRequestError("Request body must include 'toolName'"));
       }
 
+      if (!READ_ONLY_TOOLS.has(toolName)) {
+        return next(new ForbiddenError(`Tool '${toolName}' is not permitted on direct execution endpoint`));
+      }
+
       const userContext = {
-        token: req.token || req.headers["authorization"]?.split(" ")[1],
-        userId: req.user?.id || req.user?._id || req.headers["x-user-id"],
+        token: extractToken(req),
+        userId: extractUserId(req),
         role: req.user?.role || req.headers["x-user-role"],
         email: req.user?.email || req.headers["x-user-email"],
       };
@@ -123,8 +147,8 @@ class AIController {
       }
 
       const userContext = {
-        token: req.token || req.headers["authorization"]?.split(" ")[1],
-        userId: req.user?.id || req.user?._id || req.headers["x-user-id"] || "anonymous_user",
+        token: extractToken(req),
+        userId: extractUserId(req, "anonymous_user"),
         role: req.user?.role || req.headers["x-user-role"] || "customer",
         email: req.user?.email || req.headers["x-user-email"],
       };

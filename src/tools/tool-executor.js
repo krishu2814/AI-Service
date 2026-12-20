@@ -298,6 +298,13 @@ class ToolExecutor {
       if (!paymentId) {
         return { success: false, status: "INVALID_ARGS", error: "paymentId parameter is required" };
       }
+      if (!token) {
+        return {
+          success: false,
+          status: "UNAUTHORIZED",
+          error: "Guest user. Authentication token required to view payment details.",
+        };
+      }
 
       const response = await axios.get(`${PAYMENT_SERVICE_URL}/api/v1/${paymentId}`, {
         headers: this._getHeaders(token),
